@@ -44,6 +44,8 @@ type Options struct {
 	// URL 为可选的来源页面地址提示，用于解析相对链接与 URL 日期路径。
 	// 本库绝不会发起任何网络请求。
 	URL string
+	// Extractors 为可选的站点专属提取器列表，按顺序在通用 GBDT 管线之前尝试匹配。
+	Extractors []SiteExtractor
 }
 
 // Result 承载结构化元数据以及按需请求的正文字段，JSON 字段名与上游 schema.json 对齐。
@@ -137,6 +139,20 @@ func Extract(rawHTML string, opts Options) (*Result, error) {
 	}
 	if !elementTagRe.MatchString(rawHTML) {
 		return nil, &ExtractError{Code: "parseError", Message: "HTML has no usable DOM elements"}
+	}
+
+	// 若调用方传入站点专属提取器，按注册顺序优先尝试（未接管则无缝回退通用管线）
+	for _, ext := range opts.Extractors {
+		if ext == nil || !ext.Match(opts.URL, rawHTML) {
+			continue
+		}
+		custom, handled, extErr := ext.Extract(rawHTML, opts)
+		if extErr != nil {
+			return nil, extErr
+		}
+		if handled && custom != nil {
+			return custom, nil
+		}
 	}
 
 	ens, err := getEnsemble()

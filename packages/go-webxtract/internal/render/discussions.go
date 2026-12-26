@@ -153,8 +153,18 @@ func discDateAttr(n *dom.Node) string {
 	return discDatePrefixRe.FindString(n.Attrs["datetime"])
 }
 
+func isDiscoursePage(all []*dom.Node) bool {
+	for _, n := range all {
+		if n.Tag == "meta" && strings.EqualFold(n.Attrs["name"], "generator") &&
+			strings.HasPrefix(n.Attrs["content"], "Discourse") {
+			return true
+		}
+	}
+	return false
+}
+
 // discussionContent 对齐上游 src/discussions.js：
-// 支持 ChatGPT 对话、GitHub Issue/PR、Gmail 邮件线程、Mastodon、Reddit、Hacker News 与 X/Twitter 线程。
+// 支持 ChatGPT 对话、Discourse 论坛、GitHub Issue/PR、Gmail 邮件线程、Mastodon、Reddit、Hacker News 与 X/Twitter 线程。
 func discussionContent(all []*dom.Node, base string, render func(*dom.Node) textPair) *discussionResult {
 	one := func(c string) *dom.Node {
 		for _, n := range all {
@@ -232,6 +242,48 @@ func discussionContent(all []*dom.Node, base string, render func(*dom.Node) text
 				parts = append(parts, render(viewer))
 				return &discussionResult{textPair: joinPairs(parts, "")}
 			}
+		}
+	}
+
+	// Discourse 论坛主题与回复（借鉴 Defuddle extractors/discourse.ts，纯本地 HTML 解析）
+	if isDiscoursePage(all) && one("topic-post") != nil {
+		posts := many("topic-post")
+		var op *dom.Node
+		for _, p := range posts {
+			if p.HasClass("topic-owner") {
+				op = p
+				break
+			}
+		}
+		var lead textPair
+		if op != nil {
+			if body := discBy(op, "post"); body != nil {
+				lead = render(body)
+			} else if body := discBy(op, "cooked"); body != nil {
+				lead = render(body)
+			}
+		}
+		var comments []textPair
+		for _, p := range posts {
+			if p == op {
+				continue
+			}
+			body := discBy(p, "post")
+			if body == nil {
+				body = discBy(p, "cooked")
+			}
+			if body == nil {
+				continue
+			}
+			author := discGet(p, "creator")
+			if author == "" {
+				author = discGet(p, "username")
+			}
+			tm := findNode(p, func(v *dom.Node) bool { return v.Tag == "time" })
+			comments = append(comments, discEntry(author, discDateAttr(tm), render(body), "", "", true, false))
+		}
+		if lead.md != "" || len(comments) > 0 {
+			return &discussionResult{textPair: discWrap(lead, comments)}
 		}
 	}
 

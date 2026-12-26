@@ -4,7 +4,8 @@ Webxtract v10.4（对应 `packages/dom-extractor` v0.0.7）的纯 Go（Zero CGO�
 
 ## 目录结构
 
-- `webxtract.go` — 对外 API：`Extract`、`Options`、`Result`、`Format`、`ExtractError`、自定义 `MarshalJSON`（富输出模式固定输出 `"image": null`，纯文本模式省略富字段）以及对齐 `frontmatter.js` 的 YAML Frontmatter。
+- `webxtract.go` — 对外 API：`Extract`、`Options`（含可选 `Extractors` 插件钩子）、`Result`、`Format`、`ExtractError`、自定义 `MarshalJSON`（富输出模式固定输出 `"image": null`，纯文本模式省略富字段）以及对齐 `frontmatter.js` 的 YAML Frontmatter。
+- `extractor.go` — 可选的纯本地站点专属提取器接口 `SiteExtractor`（借鉴 Defuddle `extractor-registry`，未接管时无缝回退通用 v10.4 管线）。
 - `edges.go` — 正文边界与恢复流水线：`pageScore`、`recoverProse`、`continueSection`、`restoreProse`、`articleEdges`、`trimDetached`、`isBoilerplateNode`、`articleContent`、`documentRoot`、`selectDocumentRange`。
 - `refine.go` — 完整元数据与平台校准（对齐 `refineMetadata` 与平台覆写）：作者归属过滤、JSON-LD Person 全名补全、头像/合著作者回退、标题回退修正、aside 日期修正，以及 ChatGPT / GitHub Issue·PR / Reddit / Hacker News / Gmail / Mastodon / X·Twitter / Steam 规则。
 - `batch.go` — 对外 API：`ExtractMany`（保持输入顺序，单条错误隔离）。
@@ -16,7 +17,7 @@ Webxtract v10.4（对应 `packages/dom-extractor` v0.0.7）的纯 Go（Zero CGO�
   - `render.go` — `RenderDocument`、`SpanRange`、图片候选与去重、内嵌媒体转换、BBCode 公告解析。
   - `equations.go` — LaTeX/KaTeX/MathML/MathJax CHTML 公式提取与转译。
   - `notes.go` — `CollectNotes` 脚注、LaTeXML 参考文献、内联脚注、命名锚点多条脚注与续段收集。
-  - `discussions.go` — ChatGPT、GitHub、Gmail、Mastodon、Reddit、Hacker News 与 X/Twitter 讨论线程解析。
+  - `discussions.go` — ChatGPT、Discourse 论坛（借鉴 Defuddle）、GitHub、Gmail、Mastodon、Reddit、Hacker News 与 X/Twitter 讨论线程解析。
   - `table.go` — 原生/ARIA/CSS 网格表格提取、`colspan`/`rowspan` 投影、移动端重复行去重与 `tableMarkup` 安全 HTML 生成。
   - `diagram.go` — `staticDiagram` 静态 SVG 安全重建（剔除脚本、外链、事件与动画）。
   - `data.go` — `chartData` 图表标注数据与 `comparisonTables` 价格对比表恢复。
@@ -45,7 +46,7 @@ WEBXTRACT_LIVE_DIR=/path/to/htmls go test -run=^$ -bench=BenchmarkExtractLive -b
 ### 1. 对拍准确性
 - **10 头 GBDT 权重推理**（`internal/model`）：10 头 × 5 组确定性向量误差均 `< 1e-12`。
 - **端到端合成样本**（`testdata/extract_parity.json`）：`english_blog`、`chinese_news`、`code_and_list`、`product_page_non_article` 全部通过。
-- **专项功能测试**（`rich_features_test.go`）：流式水合 `$RC`/`$RS`、公式（`$...$`/`\(...\)`/MathML `\frac`）、脚注与 HTML `<section class="footnotes">`、合并单元格表格、SVG 图表与 `onclick` 清洗、ChatGPT/GitHub/HN 讨论线程以及 `"image": null` JSON 契约全部通过。
+- **专项功能测试**（`rich_features_test.go`、`site_extractor_test.go`）：流式水合 `$RC`/`$RS`、`<noscript>` 兜底正文解包、公式（`$...$`/`\(...\)`/MathML `\frac`）、脚注与 HTML `<section class="footnotes">`、合并单元格表格、SVG 图表与 `onclick` 清洗、ChatGPT/Discourse/GitHub/HN 讨论线程、徽章/小图标与 CDN 尺寸参数过滤、`h1` 邻近元信息栏窗口清理、`SiteExtractor` 接管/回退以及 `"image": null` JSON 契约全部通过。
 - **真实网页验证**：
   - `go_blog`（65.9 KB）：`isArticle=true (0.9771)`、`titleConfidence=0.9849`、`blocks=94/94`、`images=36/36`。
   - `ruanyifeng_cn`（110.5 KB）：`isArticle=true (0.9571)`、`titleConfidence=0.7330`（修正 UTF-8/字符数口径后与 JS 精确一致）、`blocks=167/167`、`images=42/42`、`markdownBytes=22,763 B`（与 JS 0 字节差异），且正确提取出真实作者 `["阮一峰"]`（上游 JS 返回 `[]`）。

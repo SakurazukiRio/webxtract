@@ -122,6 +122,10 @@ var (
 	picBadClsRe       = regexp.MustCompile(`(?i)avatar|emoji|tracking-pixel`)
 	picParentBadClsRe = regexp.MustCompile(`(?i)(?:^|[\s_-])(?:avatar|emoji|badge|tracking-pixel)(?:$|[\s_-])`)
 	picBadPathRe      = regexp.MustCompile(`(?i)/(?:badges?|emojis?)/`)
+	picStyleWidthRe   = regexp.MustCompile(`(?i)\bwidth\s*:\s*(\d+)\s*px`)
+	picStyleHeightRe  = regexp.MustCompile(`(?i)\bheight\s*:\s*(\d+)\s*px`)
+	picCDNWidthRe     = regexp.MustCompile(`(?i)(?:width[=:/]|[/,?&]w[_:=])(\d+)`)
+	picLatexAltRe     = regexp.MustCompile(`\\[a-zA-Z]+`)
 	userProfileHrefRe = regexp.MustCompile(`(?i)/(?:users?|authors?|members?|profiles?)/|/@`)
 	creditPrePrefixRe = regexp.MustCompile(`^(?:圖片來自|圖片來源|图片来源)\s*[：:]`)
 	imgKeyTrimRe      = regexp.MustCompile(`(?i)(?:-\d+x\d+|-(?:small|medium|large))?(?:\.(?:webp|jpe?g|png|avif))(?:\?.*)?$`)
@@ -341,8 +345,31 @@ func picture(n *dom.Node, base string) *Image {
 	}
 	w, _ := strconv.Atoi(a["width"])
 	h, _ := strconv.Atoi(a["height"])
+	if style := a["style"]; style != "" {
+		if w == 0 {
+			if m := picStyleWidthRe.FindStringSubmatch(style); m != nil {
+				w, _ = strconv.Atoi(m[1])
+			}
+		}
+		if h == 0 {
+			if m := picStyleHeightRe.FindStringSubmatch(style); m != nil {
+				h, _ = strconv.Atoi(m[1])
+			}
+		}
+	}
 	inFigure := n.Parent != nil && (n.Parent.Tag == "figure" || n.Parent.Tag == "picture")
-	smallIcon := w > 0 && h > 0 && w <= 24 && h <= 24 && !inFigure
+	// 借鉴 Defuddle small-images.ts：阈值 32px，并回退检查 CDN URL 中的尺寸参数（如 ?w=32 / /w:32/），
+	// 同时放行疑似 LaTeX 公式小图以免误伤。
+	isFormulaAlt := picLatexAltRe.MatchString(alt)
+	cdnSmall := false
+	if w == 0 && h == 0 && !inFigure && !isFormulaAlt {
+		if m := picCDNWidthRe.FindStringSubmatch(src); m != nil {
+			if cw, err := strconv.Atoi(m[1]); err == nil && cw > 0 && cw <= 32 {
+				cdnSmall = true
+			}
+		}
+	}
+	smallIcon := !inFigure && !isFormulaAlt && ((w > 0 && h > 0 && w <= 32 && h <= 32) || cdnSmall)
 	smallParentBad := n.Parent != nil && !inFigure && (w == 0 || w <= 64) && (h == 0 || h <= 64) && picParentBadClsRe.MatchString(cls(n.Parent))
 	badBadgePath := (w == 0 || w <= 64) && (h == 0 || h <= 64) && picBadPathRe.MatchString(src)
 	if src == "" || (strings.Contains(strings.ToLower(alt), "avatar") && w <= 64 && h <= 64) ||
@@ -980,7 +1007,7 @@ func RenderDocument(opts DocOptions) RichOutput {
 		if t == "a" && strings.HasPrefix(a["href"], "#") && noteBackSymRe.MatchString(nodeText(n)) {
 			return textPair{}
 		}
-		if (n == firstHeading && !keepHeading) || n == byline || isPostMetaBarAfterHeading(n, firstHeading) {
+		if (n == firstHeading && !keepHeading) || n == byline || isPostMetaBarAfterHeading(n, firstHeading, opts.PublishedAt != "" || len(opts.Authors) > 0) {
 			return textPair{}
 		}
 		if t == "p" && findNode(n, func(v *dom.Node) bool { return v.Tag == "time" && NormWS(nodeText(n)) == NormWS(nodeText(v)) }) != nil {
@@ -1712,31 +1739,42 @@ func splitSrcset(set string) []string {
 	return parts
 }
 
-// isPostMetaBarAfterHeading 识别紧随主标题之后、使用纯工具类（无语义 class）
-// 渲染的紧凑作者信息栏（如：用户链接 + 徽章图标 + <time> + 回复/浏览数）。
-func isPostMetaBarAfterHeading(n, firstHeading *dom.Node) bool {
+// isPostMetaBarAfterHeading 借鉴 Defuddle metadata-block.ts：
+// 识别紧随主标题 h1 后最多 3 个兄弟节点内、使用纯工具类（无语义 class）渲染的紧凑作者/日期信息栏
+// （如：用户主页链接 + 徽章图标 + <time> + 回复/浏览数）。
+func isPostMetaBarAfterHeading(n, firstHeading *dom.Node, hasConfirmedMeta bool) bool {
 	if n == nil || firstHeading == nil || n.Tag != "div" || n.Parent == nil || n.Parent != firstHeading.Parent {
 		return false
 	}
 	sibs := kids(n.Parent)
 	at := slices.Index(sibs, firstHeading)
-	if at < 0 || at+1 >= len(sibs) || sibs[at+1] != n {
+	if at < 0 {
 		return false
 	}
-	// 正文容器不应包含段落或标题
+	withinWindow := false
+	for i := 1; i <= 3 && at+i < len(sibs); i++ {
+		if sibs[at+i] == n {
+			withinWindow = true
+			break
+		}
+	}
+	if !withinWindow {
+		return false
+	}
+	// 正文容器不应包含段落、标题、代码块或表格
 	if findNode(n, func(q *dom.Node) bool {
 		return q.Tag == "p" || dom.HeadingTags[q.Tag] || q.Tag == "pre" || q.Tag == "table"
 	}) != nil {
 		return false
 	}
-	if len([]rune(NormWS(nodeText(n)))) > 160 {
+	if len([]rune(NormWS(nodeText(n)))) > 300 {
 		return false
 	}
 	hasTime := findNode(n, func(q *dom.Node) bool { return q.Tag == "time" }) != nil
 	hasProfileLink := findNode(n, func(q *dom.Node) bool {
 		return q.Tag == "a" && (q.Attrs["rel"] == "author" || userProfileHrefRe.MatchString(q.Attrs["href"]))
 	}) != nil
-	if !hasTime || !hasProfileLink {
+	if !((hasTime && hasProfileLink) || (hasConfirmedMeta && hasTime && len([]rune(NormWS(nodeText(n)))) <= 160)) {
 		return false
 	}
 	// 若包含大图（>64px）则视为正文头部图块而非纯元信息栏
