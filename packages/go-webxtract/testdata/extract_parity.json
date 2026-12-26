@@ -1,0 +1,95 @@
+[
+  {
+    "name": "english_blog",
+    "url": "https://example.org/blog/batched-writes",
+    "html": "<!doctype html><html lang=\"en\"><head><title>Why we batched our writes | Tae Kim</title><meta property=\"og:site_name\" content=\"Tae Kim\"><meta property=\"og:type\" content=\"article\"></head><body><nav><a href=\"/\">Home</a><a href=\"/about\">About</a></nav><article><h1>Why we batched our writes</h1><a rel=\"author\">Tae Kim</a><time datetime=\"2026-05-04\">May 4, 2026</time><p>Our crawler used to write one row per request. Most of its time went into waiting for the database to reply with an acknowledgement for each tiny insert.</p><p>We grouped the rows into batches of <strong>100</strong>. Each worker could now save a hundred articles in a single round trip, cutting total latency dramatically across all regions.</p></article><footer>Copyright 2026</footer></body></html>",
+    "expected": {
+      "isArticle": true,
+      "isArticleConfidence": 0.974198391633546,
+      "title": "Why we batched our writes",
+      "titleConfidence": 0.9827815492707515,
+      "authors": [
+        "Tae Kim"
+      ],
+      "publishedAt": "2026-05-04",
+      "publishedAtConfidence": 0.9556427783649111,
+      "bodyBlockIds": [
+        0,
+        2,
+        3
+      ],
+      "bodyText": "Tae KimMay 4, 2026\n\nOur crawler used to write one row per request. Most of its time went into waiting for the database to reply with an acknowledgement for each tiny insert.\n\nWe grouped the rows into batches of 100. Each worker could now save a hundred articles in a single round trip, cutting total latency dramatically across all regions.",
+      "markdown": "Tae KimMay 4, 2026\n\nOur crawler used to write one row per request. Most of its time went into waiting for the database to reply with an acknowledgement for each tiny insert.\n\nWe grouped the rows into batches of **100**. Each worker could now save a hundred articles in a single round trip, cutting total latency dramatically across all regions."
+    }
+  },
+  {
+    "name": "chinese_news",
+    "url": "https://example.cn/news/indie-expo-2026",
+    "html": "<!doctype html><html lang=\"zh-CN\"><head><title>2026年独立游戏展亮点速览 - 示例游戏志</title><meta property=\"og:site_name\" content=\"示例游戏志\"><meta property=\"og:type\" content=\"article\"><meta property=\"og:image\" content=\"https://example.cn/images/cover.jpg\"></head><body><nav><a href=\"/\">首页</a><a href=\"/news\">资讯</a></nav><article><h1>2026年独立游戏展亮点速览</h1><a rel=\"author\">林小满</a><time datetime=\"2026-12-20\">2026年12月20日</time><p>今年的独立游戏展在周末顺利落幕，现场汇聚了超过两百个中小型开发团队，带来覆盖动作冒险、叙事解谜与策略模拟等品类的试玩作品。</p><p>其中最受玩家关注的是几款强调<strong>手绘美术与轻量化叙事</strong>的新作，试玩区排队时间一度超过四十分钟。许多制作人也现场分享了团队在引擎优化和本地化方面的实践经验。</p><figure><img src=\"/images/booth.webp\" alt=\"试玩区实景\"><figcaption>现场试玩区人流络绎不绝</figcaption></figure><p>主办方表示，下一届活动将在明年春季开放报名，并增设面向学生团队的独立展位扶持计划。</p></article><footer>版权所有 © 2026 示例游戏志</footer></body></html>",
+    "expected": {
+      "isArticle": true,
+      "isArticleConfidence": 0.9810142603572841,
+      "title": "2026年独立游戏展亮点速览",
+      "titleConfidence": 0.07391129098653615,
+      "authors": [
+        "林小满"
+      ],
+      "publishedAt": "2026-12-20",
+      "publishedAtConfidence": 0.9594987958709351,
+      "bodyBlockIds": [
+        0,
+        2,
+        3,
+        4,
+        5
+      ],
+      "bodyText": "林小满 2026年12月20日\n\n今年的独立游戏展在周末顺利落幕，现场汇聚了超过两百个中小型开发团队，带来覆盖动作冒险、叙事解谜与策略模拟等品类的试玩作品。\n\n其中最受玩家关注的是几款强调手绘美术与轻量化叙事的新作，试玩区排队时间一度超过四十分钟。许多制作人也现场分享了团队在引擎优化和本地化方面的实践经验。\n\n现场试玩区人流络绎不绝\n\n主办方表示，下一届活动将在明年春季开放报名，并增设面向学生团队的独立展位扶持计划。",
+      "markdown": "林小满2026年12月20日\n\n今年的独立游戏展在周末顺利落幕，现场汇聚了超过两百个中小型开发团队，带来覆盖动作冒险、叙事解谜与策略模拟等品类的试玩作品。\n\n其中最受玩家关注的是几款强调**手绘美术与轻量化叙事**的新作，试玩区排队时间一度超过四十分钟。许多制作人也现场分享了团队在引擎优化和本地化方面的实践经验。\n\n![试玩区实景](https://example.cn/images/booth.webp)\n\n现场试玩区人流络绎不绝\n\n主办方表示，下一届活动将在明年春季开放报名，并增设面向学生团队的独立展位扶持计划。"
+    }
+  },
+  {
+    "name": "code_and_list",
+    "url": "https://docs.example.dev/guides/go-embed",
+    "html": "<!doctype html><html lang=\"en\"><head><title>Embedding assets in Go</title><meta property=\"og:type\" content=\"article\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"TechArticle\",\"headline\":\"Embedding assets in Go\",\"author\":{\"@type\":\"Person\",\"name\":\"Alice Chen\"},\"datePublished\":\"2026-11-12\"}</script></head><body><main><article><h1>Embedding assets in Go</h1><p>Starting from Go 1.16 you can bundle static binary assets directly into your compiled executable with zero runtime dependencies and predictable deployment behavior.</p><pre><code class=\"language-go\">//go:embed model.bin\nvar modelData []byte</code></pre><ul><li>Zero external files needed at runtime</li><li>Verified at compile time by the Go toolchain</li></ul></article></main></body></html>",
+    "expected": {
+      "isArticle": true,
+      "isArticleConfidence": 0.8749961999578291,
+      "title": "Embedding assets in Go",
+      "titleConfidence": 0.9938083384129278,
+      "authors": [
+        "Alice Chen"
+      ],
+      "publishedAt": "2026-11-12",
+      "publishedAtConfidence": 0.9463017417400107,
+      "bodyBlockIds": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "bodyText": "Starting from Go 1.16 you can bundle static binary assets directly into your compiled executable with zero runtime dependencies and predictable deployment behavior.\n\n//go:embed model.bin\nvar modelData []byte\n\nZero external files needed at runtime\nVerified at compile time by the Go toolchain",
+      "markdown": "Starting from Go 1.16 you can bundle static binary assets directly into your compiled executable with zero runtime dependencies and predictable deployment behavior.\n\n```go\n//go:embed model.bin\nvar modelData []byte\n```\n\n- Zero external files needed at runtime\n- Verified at compile time by the Go toolchain"
+    }
+  },
+  {
+    "name": "product_page_non_article",
+    "url": "https://shop.example.com/item/42",
+    "html": "<!doctype html><html lang=\"en\"><head><title>Mechanical Keyboard - Example Shop</title><meta property=\"og:type\" content=\"product\"><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Product\",\"name\":\"Mechanical Keyboard\",\"offers\":{\"@type\":\"Offer\",\"price\":\"129.00\"}}</script></head><body><main><h1>Mechanical Keyboard</h1><p>$129.00</p><button>Add to Cart</button><button>Buy Now</button><select><option>Blue Switch</option><option>Red Switch</option></select><input type=\"number\" value=\"1\"></main></body></html>",
+    "expected": {
+      "isArticle": false,
+      "isArticleConfidence": 0.9792997008284836,
+      "title": "Mechanical Keyboard",
+      "titleConfidence": 0.7214432485757996,
+      "authors": [],
+      "publishedAt": null,
+      "publishedAtConfidence": 1,
+      "bodyBlockIds": [
+        0,
+        1
+      ],
+      "bodyText": "Mechanical Keyboard\n\n$129.00",
+      "markdown": "## Mechanical Keyboard\n\n$129.00"
+    }
+  }
+]
